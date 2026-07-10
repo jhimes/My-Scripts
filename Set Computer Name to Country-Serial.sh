@@ -1,5 +1,7 @@
 #!/bin/bash
 
+#Created by Johnny Himes for MacAdmins. This will get the computers current country of origin and then it will name the machine Country of Origin + Seerial. Example: US-abc123defg
+
 # Get Country of Origin based on IP
 
 Country=$(curl ipinfo.io/country)
