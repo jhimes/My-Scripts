@@ -5,26 +5,27 @@ set -euo pipefail
 
 # --- Mode & Ticket Text Configuration ---
 # Change DRY_RUN to false to run the script to SNOW. Leave it to true to export a JSON that you can verify the data before submitting it
-DRY_RUN="true"
+DRY_RUN="false"
 # Put in here what you want the subject line to contain for this ticket. The name of the VULN is fine.
-CUSTOM_DESCRIPTION="Requires macOS security update"
+CUSTOM_DESCRIPTION="Nessus Needed"
 OUTPUT_FILE="$HOME/Desktop/servicenow_tickets_$(date +%Y%m%d_%H%M%S).json"
 
 # --- Jamf Configuration ---
 JAMF_URL="https://apple.hhdev.psu.edu:8443"
 JAMF_USER="jamfapi"
 #GROUP_ID - found here: https://apple.hhdev.psu.edu:8443/smartComputerGroups.html?id=133&o=r  The GROUP_ID here is 133
-GROUP_ID="118"
+GROUP_ID="181"
 
 # --- ServiceNow Configuration ---
-SN_BASE_URL="https://psudev.service-now.com"
+SN_BASE_URL="https://psudev.service-now.com" # currently this is the DEV instance, we will need to change this to Prod later
 SN_INCIDENT_URL="${SN_BASE_URL}/api/now/table/incident"
 SN_USER_URL="${SN_BASE_URL}/api/now/table/sys_user"
-SN_USER="your_sn_user"
+SN_USER="academic_it_ost_api" # API service account provided by Central ServiceNow Group
 
 # --- ServiceNow Static Field Values ---
-SN_SERVICE_OFFERING="your_service_offering_sys_id"
-SN_ASSIGNMENT_GROUP="your_assignment_group_sys_id"
+SN_SERVICE_OFFERING="683db7ba2f21ba90c650fb3bcfa4e3f2" #HHD: IT Support
+SN_ASSIGNMENT_GROUP="96fb48662bcf26140793f26ef291bfd9" #HHD-ServiceDesk
+SN_FALLBACK_CALLER_ID="b8f998bc0f8d2208900cee68b1050e28"  # This is my ID JXH864 I use this for machines that don't have a user attached
 SN_U_TYPE="Incident"          # "Incident" or "Request"
 SN_CONTACT_TYPE="direct-entry"
 
@@ -109,11 +110,15 @@ while IFS= read -r COMPUTER; do
       -u "${SN_USER}:${SN_PASS}")
 
     CALLER_SYS_ID=$(echo "$USER_LOOKUP" | jq -r '.result[0].sys_id // ""')
-
-    if [[ -z "$CALLER_SYS_ID" ]]; then
-      echo "Warning: No ServiceNow sys_id found for user_name='${PSU_ID}' (${COMP_NAME})" >&2
-    fi
   fi
+    # Apply fallback if user is unassigned in Jamf or not found in ServiceNow
+    if [[ -z "$CALLER_SYS_ID" ]]; then
+      echo "Warning: Using fallback caller_id for '${DISPLAY_USER}' (${COMP_NAME})." >&2
+      CALLER_SYS_ID="$SN_FALLBACK_CALLER_ID"
+    fi
+    #if [[ -z "$CALLER_SYS_ID" ]]; then
+      #echo "Warning: No ServiceNow sys_id found for user_name='${PSU_ID}' (${COMP_NAME})" >&2
+    #fi
 
   # Construct JSON object with exact schema & character limits
   ITEM_JSON=$(jq -n \
